@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub User Profile Fetcher</title>
+    <!-- Bootstrap CSS from CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous">
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .container {
+            max-width: 600px;
+            margin-top: 50px;
+            padding: 30px;
+            background-color: #ffffff;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        h1 {
+            color: #343a40;
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #495057;
+        }
+        .btn-primary {
+            background-color: #007bff;
+            border-color: #007bff;
+        }
+        .btn-primary:hover {
+            background-color: #0056b3;
+            border-color: #0056b3;
+        }
+        .alert {
+            margin-top: 20px;
+        }
+        #github-created-at-container {
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            background-color: #e9ecef;
+            color: #495057;
+        }
+        #github-created-at {
+            font-weight: bold;
+            color: #212529;
+        }
+        .loading-spinner {
+            display: none;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-center">GitHub User Profile Fetcher</h1>
+        <p class="text-center text-muted">Enter a GitHub username to see their account creation date.</p>
+        <p class="text-center text-muted small">Optionally, append <code>?token=YOUR_GITHUB_TOKEN</code> to the URL for authenticated requests and higher rate limits.</p>
+
+        <!-- GitHub User Fetch Form -->
+        <form id="github-user-test123" class="mb-4">
+            <div class="mb-3">
+                <label for="github-username-input" class="form-label">GitHub Username</label>
+                <input type="text" class="form-control" id="github-username-input" placeholder="e.g., octocat" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Fetch Account Details</button>
+        </form>
+
+        <!-- Loading Spinner -->
+        <div class="text-center loading-spinner" id="loading-spinner">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="mt-2 text-muted">Fetching data...</p>
+        </div>
+
+        <!-- Error/Success Messages -->
+        <div id="message-area"></div>
+
+        <!-- GitHub Account Creation Date Display -->
+        <div id="github-created-at-container" class="text-center">
+            <p class="mb-0">Account Creation Date:</p>
+            <p id="github-created-at" class="fs-4">--</p>
+        </div>
+    </div>
+
+    <!-- Bootstrap JS from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-C6RzsynM9kWDrMNeT87bh95OGNyZPhcTNXj1NW7RuBCsyN/o0jlpcV8Qyq46cDfL" crossorigin="anonymous"></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const githubForm = document.getElementById('github-user-test123');
+            const usernameInput = document.getElementById('github-username-input');
+            const createdAtDisplay = document.getElementById('github-created-at');
+            const messageArea = document.getElementById('message-area');
+            const loadingSpinner = document.getElementById('loading-spinner');
+
+            /**
+             * Displays a message to the user (success or error).
+             * @param {string} message - The message text.
+             * @param {'success'|'danger'} type - The type of message (determines styling).
+             */
+            function displayMessage(message, type) {
+                messageArea.innerHTML = `<div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                                            ${message}
+                                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                                         </div>`;
+            }
+
+            /**
+             * Clears all messages from the message area.
+             */
+            function clearMessages() {
+                messageArea.innerHTML = '';
+            }
+
+            /**
+             * Shows the loading spinner.
+             */
+            function showLoading() {
+                loadingSpinner.style.display = 'block';
+            }
+
+            /**
+             * Hides the loading spinner.
+             */
+            function hideLoading() {
+                loadingSpinner.style.display = 'none';
+            }
+
+            /**
+             * Handles the form submission to fetch GitHub user data.
+             * @param {Event} event - The form submission event.
+             */
+            githubForm.addEventListener('submit', async (event) => {
+                event.preventDefault(); // Prevent default form submission
+                clearMessages();
+                createdAtDisplay.textContent = '--'; // Reset display
+
+                const username = usernameInput.value.trim();
+                if (!username) {
+                    displayMessage('Please enter a GitHub username.', 'danger');
+                    return;
+                }
+
+                showLoading();
+
+                try {
+                    const apiUrl = `https://api.github.com/users/${username}`;
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const token = urlParams.get('token'); // Get token from URL query parameter
+
+                    const headers = {
+                        'Accept': 'application/vnd.github.v3+json' // Recommended for GitHub API
+                    };
+
+                    if (token) {
+                        headers['Authorization'] = `token ${token}`;
+                    }
+
+                    const response = await fetch(apiUrl, { headers: headers });
+
+                    if (!response.ok) {
+                        // Handle HTTP errors
+                        let errorMessage = `Error: ${response.status} ${response.statusText}`;
+                        if (response.status === 404) {
+                            errorMessage = `GitHub user "${username}" not found. Please check the username.`;
+                        } else if (response.status === 403) {
+                            const errorData = await response.json();
+                            if (errorData.message.includes("API rate limit exceeded")) {
+                                errorMessage = `API rate limit exceeded. Please try again later or provide a valid token in the URL (e.g., ?token=YOUR_TOKEN).`;
+                            } else {
+                                errorMessage = `Access forbidden. ${errorData.message || ''}`;
+                            }
+                        }
+                        throw new Error(errorMessage);
+                    }
+
+                    const userData = await response.json();
+
+                    if (userData.created_at) {
+                        // Parse the creation date and format it to YYYY-MM-DD UTC
+                        const date = new Date(userData.created_at);
+                        const year = date.getUTCFullYear();
+                        const month = String(date.getUTCMonth() + 1).padStart(2, '0'); // Month is 0-indexed
+                        const day = String(date.getUTCDate()).padStart(2, '0');
+                        const formattedDate = `${year}-${month}-${day} UTC`;
+                        createdAtDisplay.textContent = formattedDate;
+                        displayMessage(`Successfully fetched data for ${username}!`, 'success');
+                    } else {
+                        displayMessage('Could not find creation date for this user.', 'danger');
+                    }
+
+                } catch (error) {
+                    console.error('Fetch error:', error);
+                    displayMessage(`Failed to fetch GitHub user data: ${error.message}`, 'danger');
+                    createdAtDisplay.textContent = '--'; // Ensure it's reset on error
+                } finally {
+                    hideLoading();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
